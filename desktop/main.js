@@ -34,8 +34,8 @@ const serverRunning = () => new Promise((resolve) => {
     req.on('error', () => resolve(false));
     req.setTimeout(1500, () => { req.destroy(); resolve(false); });
 });
-const startStremioServer = async () => {
-    if (process.platform !== 'win32' || await serverRunning()) return;
+const startInstalledStremio = async () => {
+    if (process.platform !== 'win32') return;
     const local = process.env.LOCALAPPDATA || '';
     const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
     const folders = [
@@ -59,7 +59,18 @@ const startStremioServer = async () => {
         serverProcess.on('error', () => { serverProcess = null; });
     }
 };
-app.on('quit', () => { if (serverProcess) { try { serverProcess.kill(); } catch (e) { /* already closed */ } } });
+// Preferred: the open-source streaming server built into this app. Fallback: the installed Stremio's.
+let ownServer = null;
+const startStremioServer = async () => {
+    if (await serverRunning()) return;
+    try {
+        ownServer = await require('./torrent-server.js').start({ port: 11470 });
+    } catch (error) {
+        await startInstalledStremio();
+    }
+};
+app.on('quit', () => {
+    if (ownServer) ownServer.close(); if (serverProcess) { try { serverProcess.kill(); } catch (e) { /* already closed */ } } });
 
 if (!app.requestSingleInstanceLock()) {
     app.quit();
