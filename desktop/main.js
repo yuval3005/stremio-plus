@@ -6,6 +6,7 @@ const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
+const { spawn } = require('child_process');
 
 const PORT = 47832;
 const BUILD_DIR = path.join(__dirname, '..', 'build');
@@ -25,10 +26,46 @@ const serve = () => new Promise((resolve, reject) => {
     server.listen(PORT, '127.0.0.1', () => resolve());
 });
 
+// Starts the streaming server from the Stremio you already have installed, in the background
+// (no Stremio window), unless one is already running. Stopped again when Stremio Plus closes.
+let serverProcess = null;
+const serverRunning = () => new Promise((resolve) => {
+    const req = http.get('http://127.0.0.1:11470/settings', (res) => { res.resume(); resolve(true); });
+    req.on('error', () => resolve(false));
+    req.setTimeout(1500, () => { req.destroy(); resolve(false); });
+});
+const startStremioServer = async () => {
+    if (process.platform !== 'win32' || await serverRunning()) return;
+    const local = process.env.LOCALAPPDATA || '';
+    const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+    const folders = [
+        path.join(local, 'Programs', 'LNV', 'Stremio-4'),
+        path.join(local, 'Programs', 'Stremio'),
+        ...programs.flatMap((dir) => [path.join(dir, 'Stremio'), path.join(dir, 'LNV', 'Stremio-4')])
+    ];
+    for (const folder of folders) {
+        const runtime = path.join(folder, 'stremio-runtime.exe');
+        const script = path.join(folder, 'server.js');
+        if (fs.existsSync(runtime) && fs.existsSync(script)) {
+            serverProcess = spawn(runtime, [script], { cwd: folder, windowsHide: true, stdio: 'ignore' });
+            serverProcess.on('error', () => { serverProcess = null; });
+            return;
+        }
+    }
+    const services = [path.join(local, 'Programs', 'StremioService', 'stremio-service.exe'), ...programs.map((dir) => path.join(dir, 'Stremio Service', 'stremio-service.exe'))];
+    const service = services.find((file) => fs.existsSync(file));
+    if (service) {
+        serverProcess = spawn(service, [], { windowsHide: true, stdio: 'ignore', detached: true });
+        serverProcess.on('error', () => { serverProcess = null; });
+    }
+};
+app.on('quit', () => { if (serverProcess) { try { serverProcess.kill(); } catch (e) { /* already closed */ } } });
+
 if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
     app.whenReady().then(async () => {
+        startStremioServer().catch(() => {});
         await serve();
         const win = new BrowserWindow({
             width: 1400,
