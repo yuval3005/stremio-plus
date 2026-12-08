@@ -64,7 +64,7 @@ jobs:
         with:
           name: web-build
           path: build
-      - run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 webtorrent@1.9.7 esbuild@0.24.0 https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz
+      - run: npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 webtorrent@1.9.7 esbuild@0.24.0 https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz
       - name: Bundle the built-in streaming server for the phone
         run: |
           mkdir -p build/nodejs
