@@ -35,7 +35,7 @@ jobs:
           name: web-build
           path: build
       - run: npm install --no-save electron@33.4.11 electron-builder@25.1.8
-      - run: npx electron-builder --win --publish never -c.electronVersion=33.4.11
+      - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: StremioPlus-Windows
