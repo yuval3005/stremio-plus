@@ -1,0 +1,9 @@
+{
+  "appId": "com.stremioplus.app",
+  "appName": "Stremio Plus",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

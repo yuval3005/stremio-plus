@@ -1,0 +1,61 @@
+@import (reference) '../variables.less';
+
+@pill-radius: 2.75rem;
+@green: #1fb865;
+
+.stream-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin-bottom: 0.875rem;
+
+    .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.625rem;
+    }
+
+    .dropdown {
+        flex: none;
+        min-width: 10rem;
+        background-color: var(--surface-background-color);
+        border-radius: @pill-radius;
+    }
+
+    .chip {
+        padding: 0.5rem 1.1rem;
+        border-radius: @pill-radius;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--foreground-color-primary);
+        background-color: var(--surface-background-color);
+        transition: background-color 0.15s @ease, box-shadow 0.15s @ease;
+
+        &:hover,
+        &:focus-visible {
+            box-shadow: var(--outer-glow);
+        }
+
+        &.active {
+            color: #fff;
+            background-color: @green;
+            box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+        }
+    }
+
+    .hidden-note {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-left: auto;
+        font-size: 0.8125rem;
+        color: @text-secondary;
+
+        .reset {
+            font-weight: 600;
+            text-decoration: underline;
+            color: var(--foreground-color-primary);
+        }
+    }
+}

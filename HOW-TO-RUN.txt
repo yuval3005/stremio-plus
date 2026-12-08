@@ -1,0 +1,17 @@
+Stremio Plus - separate copy, does not touch your installed Stremio.
+
+Needs: Node 22+ and pnpm  (install pnpm:  npm i -g pnpm)
+
+EASY WAY: double-click Start-Stremio-Plus.bat (it does everything below for you)
+
+Manual way:
+1. Open a terminal in this folder
+2. pnpm install
+3. pnpm start
+4. Open https://127.0.0.1:47831 (browser warns about the certificate: Advanced > Continue) in your browser
+
+Torrent playback and downloads need the Stremio streaming server
+running locally (it comes with your installed Stremio / stremio-service).
+Log in with your normal Stremio account to see your addons.
+
+Later, desktop app: pnpm build, then  npx electron desktop/main.js

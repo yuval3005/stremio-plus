@@ -1,0 +1,165 @@
+// Matches Stremio's pill dropdowns: round edges, surface background, outer glow.
+@pill-radius: 2.75rem;
+
+.row-item {
+    // Own class so Stremio's ".select-input:nth-child(n+4) { display: none }" rule doesn't hide us.
+    flex: 0 1 12rem;
+    min-width: 8.5rem;
+    margin-left: 1.5rem;
+    background-color: var(--surface-background-color);
+    border-radius: @pill-radius;
+}
+
+.pill {
+    min-width: 8.5rem;
+    border-radius: @pill-radius;
+
+    &.active {
+        background-color: var(--surface-background-color);
+    }
+}
+
+.genre-popup {
+    width: 26rem;
+    max-width: calc(100vw - 3rem);
+}
+
+.genre-menu {
+    padding: 1rem;
+    border-radius: var(--border-radius);
+    background: var(--modal-background-color);
+    box-shadow: var(--outer-glow);
+    color: var(--foreground-color-primary);
+
+    .mode {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.875rem;
+
+        button {
+            flex: 1;
+            padding: 0.5rem;
+            border-radius: @pill-radius;
+            font-weight: 600;
+            color: var(--foreground-color-primary);
+            background-color: var(--surface-background-color);
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+            &.on {
+                color: #fff;
+                background-color: #1fb865;
+                box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+            }
+        }
+    }
+
+    .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        max-height: 18rem;
+        overflow-y: auto;
+    }
+
+    .chip {
+        padding: 0.45rem 0.95rem;
+        border-radius: @pill-radius;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--foreground-color-primary);
+        background-color: var(--surface-background-color);
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+        &:hover {
+            box-shadow: var(--outer-glow);
+        }
+
+        &.selected {
+            color: #fff;
+            background-color: #1fb865;
+            box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+        }
+    }
+}
+
+.active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0 0.75rem;
+
+    .active-pill {
+        padding: 0.35rem 0.9rem;
+        border-radius: @pill-radius;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #fff;
+        background-color: #1fb865;
+        box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+    }
+
+    .count {
+        font-size: 0.8125rem;
+        opacity: 0.65;
+    }
+
+    .clear {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--foreground-color-primary);
+        text-decoration: underline;
+    }
+}
+
+.toggle {
+    margin-left: 1.5rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: @pill-radius;
+    font-weight: 600;
+    color: var(--foreground-color-primary);
+    background-color: var(--surface-background-color);
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+        box-shadow: var(--outer-glow);
+    }
+
+    &.toggle-on {
+        color: #fff;
+        background-color: #1fb865;
+        box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+    }
+}
+
+.key-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 1.5rem 0.75rem;
+    font-size: 0.875rem;
+
+    input {
+        width: 20rem;
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: @pill-radius;
+        color: var(--foreground-color-primary);
+        background-color: var(--surface-background-color);
+    }
+
+    button {
+        padding: 0.5rem 1.25rem;
+        border-radius: @pill-radius;
+        font-weight: 600;
+        color: #fff;
+        background-color: #1fb865;
+        box-shadow: 0 0 0.75rem rgba(31, 184, 101, 0.55);
+
+        &:disabled {
+            opacity: 0.4;
+            box-shadow: none;
+        }
+    }
+}

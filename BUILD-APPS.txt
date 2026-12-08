@@ -1,0 +1,10 @@
+BUILD THE WINDOWS (.exe) AND ANDROID (.apk) APPS
+================================================
+1. Create a free account at github.com and a NEW repository.
+   Choose "Private" (your TMDB key is inside the code, so keep it private).
+2. Upload everything in this folder to it (drag & drop the files into the repo page).
+   Make sure the hidden folder .github is included.
+3. Open the repo's "Actions" tab -> "Build Stremio Plus apps" -> "Run workflow".
+4. After ~10-15 minutes open the finished run and download:
+     StremioPlus-Windows  -> installer + portable .exe
+     StremioPlus-Android  -> .apk  (copy to the phone and open it; allow "install unknown apps")

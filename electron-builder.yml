@@ -1,0 +1,17 @@
+appId: com.stremioplus.app
+productName: Stremio Plus
+directories:
+  output: dist-desktop
+files:
+  - desktop/**
+  - build/**
+extraMetadata:
+  main: desktop/main.js
+win:
+  target:
+    - nsis      # installer
+    - portable  # single .exe, no install
+  icon: assets/images/icon_512x512.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
