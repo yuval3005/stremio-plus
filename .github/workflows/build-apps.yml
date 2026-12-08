@@ -40,8 +40,7 @@ jobs:
       - name: Test the streaming server (plays 1 KB of a public test torrent)
         continue-on-error: true
         timeout-minutes: 3
-        run: node desktop/server/smoke-test.js ./torrent-server.js
-        working-directory: desktop
+        run: node desktop/server/smoke-test.js desktop/torrent-server.js
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
