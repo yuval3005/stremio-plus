@@ -64,7 +64,13 @@ jobs:
         with:
           name: web-build
           path: build
-      - run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+      - run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 webtorrent@1.9.7 esbuild@0.24.0
+      - run: npm install --no-save https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz
+      - name: Bundle the built-in streaming server for the phone
+        run: |
+          mkdir -p build/nodejs
+          npx esbuild desktop/server/android-main.js --bundle --platform=node --target=node18 --outfile=build/nodejs/main.js --external:utp-native --external:wrtc --external:bufferutil --external:utf-8-validate --external:electron-webrtc --external:node-datachannel
+          echo '{"name":"stremio-plus-server","version":"1.0.0","main":"main.js"}' > build/nodejs/package.json
       - run: npx cap add android
       - run: npx cap sync android
       - name: Build debug APK
