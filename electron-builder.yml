@@ -30,3 +30,6 @@ linux:
   synopsis: Stremio Plus - improved Stremio with filters, downloads and a built-in streaming engine
   description: A better-looking, faster-to-use Stremio with proper Discover filters, a big Download button, Hebrew titles and search, a Suggestions tab and its own built-in streaming engine.
   artifactName: Stremio-Plus-Linux-${arch}.${ext}
+rpm:
+  fpm:
+    - "--rpm-rpmbuild-define=_build_id_links none"
