@@ -18,7 +18,15 @@ nsis:
   allowToChangeInstallationDirectory: true
 linux:
   target:
-    - AppImage
+    - AppImage   # any distro
+    - deb        # Debian, Ubuntu, Mint, Pop!_OS, Kali ...
+    - rpm        # Fedora, RHEL, Rocky, Alma, openSUSE ...
+    - pacman     # Arch, Manjaro, EndeavourOS ...
+    - tar.gz     # everything else: unpack and run
   category: AudioVideo
   icon: assets/images/icon_512x512.png
-  artifactName: Stremio-Plus-Linux.${ext}
+  executableName: stremio-plus
+  maintainer: Stremio Plus <stremio-plus@users.noreply.github.com>
+  synopsis: Stremio Plus - improved Stremio with filters, downloads and a built-in streaming engine
+  description: A better-looking, faster-to-use Stremio with proper Discover filters, a big Download button, Hebrew titles and search, a Suggestions tab and its own built-in streaming engine.
+  artifactName: Stremio-Plus-Linux-${arch}.${ext}

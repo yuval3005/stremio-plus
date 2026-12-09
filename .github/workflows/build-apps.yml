@@ -70,11 +70,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: node desktop/server/smoke-test.js desktop/torrent-server.js
-      - run: npx electron-builder --linux --publish never
+      - name: Packaging tools for .rpm and .pacman
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
+      - run: npx electron-builder --linux --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: StremioPlus-Linux
-          path: dist-desktop/*.AppImage
+          path: |
+            dist-desktop/Stremio-Plus-Linux-*
 
   android:
     needs: web
@@ -186,6 +189,10 @@ jobs:
           cd out
           for f in *.apk; do mv "$f" "Stremio-Plus-Android.apk"; done
           for f in *Setup*.exe; do mv "$f" "Stremio-Plus-Windows-Installer.exe"; done
+          for f in Stremio-Plus-Linux-*; do
+            n=$(echo "$f" | sed -e 's/-amd64\./-x64./' -e 's/-x86_64\./-x64./' -e 's/-aarch64\./-arm64./')
+            [ "$f" = "$n" ] || mv "$f" "$n"
+          done
           ls
           gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: download Stremio-Plus-Linux.AppImage, then make it executable." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux.AppImage
+          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: pick the file for your distro (AppImage, deb, rpm, pacman or tar.gz; x64 for normal PCs, arm64 for ARM)." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux-*
