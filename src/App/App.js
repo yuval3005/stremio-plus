@@ -191,7 +191,14 @@ const App = () => {
     const pathnameRef = React.useRef('/');
     pathnameRef.current = location.pathname;
     React.useEffect(() => {
-        const appPlugin = window.Capacitor?.Plugins?.App;
+        // Capacitor only fills Plugins.App after JS registers it, so register it explicitly.
+        const capacitor = window.Capacitor;
+        let appPlugin = null;
+        try {
+            appPlugin = capacitor?.Plugins?.App ?? (typeof capacitor?.registerPlugin === 'function' ? capacitor.registerPlugin('App') : null);
+        } catch (e) {
+            appPlugin = null;
+        }
         if (!appPlugin || typeof appPlugin.addListener !== 'function') return undefined;
         const registration = appPlugin.addListener('backButton', () => {
             if (pathnameRef.current === '/' || pathnameRef.current === '') {
