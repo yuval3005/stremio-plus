@@ -5,6 +5,7 @@ import { MultiselectMenu } from 'stremio/components';
 import { useToast } from 'stremio/common';
 import { Group, Row, RowButton } from '../components';
 import URLsManager from './URLsManager';
+import EngineSwitch from './EngineSwitch';
 import useStreamingOptions from './useStreamingOptions';
 import styles from './Streaming.less';
 
@@ -42,6 +43,7 @@ const Streaming = ({ profile, streamingServer }: Props) => {
 
     return (
         <React.Fragment>
+            <EngineSwitch />
             <Group rowId={'urls'} title={t('SETTINGS_GROUP_STREAMING_SERVER')} padded={true}>
                 <URLsManager selectedUrl={profile.settings.streamingServerUrl} settings={streamingServer.settings} />
             </Group>

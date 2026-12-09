@@ -130,7 +130,7 @@ const serverRunning = () => new Promise((resolve) => {
     req.setTimeout(1500, () => { req.destroy(); resolve(false); });
 });
 const startInstalledStremio = async () => {
-    if (process.platform !== 'win32') return;
+    if (process.platform !== 'win32') return false;
     const local = process.env.LOCALAPPDATA || '';
     const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
     const folders = [
@@ -144,7 +144,7 @@ const startInstalledStremio = async () => {
         if (fs.existsSync(runtime) && fs.existsSync(script)) {
             serverProcess = spawn(runtime, [script], { cwd: folder, windowsHide: true, stdio: 'ignore' });
             serverProcess.on('error', () => { serverProcess = null; });
-            return;
+            return true;
         }
     }
     const services = [path.join(local, 'Programs', 'StremioService', 'stremio-service.exe'), ...programs.map((dir) => path.join(dir, 'Stremio Service', 'stremio-service.exe'))];
@@ -152,18 +152,48 @@ const startInstalledStremio = async () => {
     if (service) {
         serverProcess = spawn(service, [], { windowsHide: true, stdio: 'ignore', detached: true });
         serverProcess.on('error', () => { serverProcess = null; });
+        return true;
     }
+    return false;
 };
-// Preferred: the open-source streaming server built into this app. Fallback: the installed Stremio's.
+// Two engines, switchable in Settings > Streaming: the built-in open-source one (default)
+// or the one from the Stremio you have installed.
 let ownServer = null;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const startBuiltIn = async () => {
+    ownServer = await require('./torrent-server.js').start({ port: 11470 });
+};
+const stopEngines = async () => {
+    if (ownServer) { ownServer.close(); ownServer = null; }
+    if (serverProcess) { try { serverProcess.kill(); } catch (e) { /* already closed */ } serverProcess = null; }
+    await wait(800);
+};
+const applyEngine = async (mode) => {
+    await stopEngines();
+    if (mode === 'installed') {
+        if (await serverRunning()) return { ok: true };
+        if (!(await startInstalledStremio())) return { ok: false, message: 'Stremio is not installed on this PC.' };
+        for (let i = 0; i < 10; i += 1) { await wait(500); if (await serverRunning()) return { ok: true }; }
+        return { ok: false, message: 'Stremio is installed but its streaming engine did not start.' };
+    }
+    if (await serverRunning()) return { ok: false, message: 'Another streaming engine is already running (maybe the Stremio app). Close it first.' };
+    try { await startBuiltIn(); return { ok: true }; } catch (e) { return { ok: false, message: 'The built-in engine could not start.' }; }
+};
 const startStremioServer = async () => {
     if (await serverRunning()) return;
-    try {
-        ownServer = await require('./torrent-server.js').start({ port: 11470 });
-    } catch (error) {
-        await startInstalledStremio();
+    if (config.engine === 'installed') {
+        if (await startInstalledStremio()) return;
     }
+    try { await startBuiltIn(); } catch (e) { await startInstalledStremio(); }
 };
+ipcMain.handle('engine:get', () => ({ mode: config.engine === 'installed' ? 'installed' : 'builtin', supported: process.platform === 'win32' }));
+ipcMain.handle('engine:set', async (e, mode) => {
+    const next = mode === 'installed' ? 'installed' : 'builtin';
+    const result = await applyEngine(next);
+    if (result.ok) { config.engine = next; saveJson('config.json', config); }
+    else await applyEngine(config.engine === 'installed' ? 'installed' : 'builtin');
+    return { ...result, mode: config.engine === 'installed' ? 'installed' : 'builtin' };
+});
 app.on('quit', () => {
     if (ownServer) ownServer.close(); if (serverProcess) { try { serverProcess.kill(); } catch (e) { /* already closed */ } } });
 
@@ -171,6 +201,7 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
     app.whenReady().then(async () => {
+        config = loadJson('config.json', {});
         startStremioServer().catch(() => {});
         await serve();
         const win = new BrowserWindow({
