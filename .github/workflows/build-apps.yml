@@ -74,9 +74,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
       - name: Build AppImage, deb and tar.gz
         run: npx electron-builder --linux AppImage deb tar.gz --x64 --arm64 --publish never
-      - name: Build rpm and pacman (extra, may fail without blocking the rest)
+      - name: Build rpm (extra, may fail without blocking the rest)
         continue-on-error: true
-        run: npx electron-builder --linux rpm pacman --x64 --arm64 --publish never
+        run: npx electron-builder --linux rpm --x64 --arm64 --publish never
+      - name: Build pacman (extra, may fail without blocking the rest)
+        continue-on-error: true
+        run: npx electron-builder --linux pacman --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: StremioPlus-Linux
