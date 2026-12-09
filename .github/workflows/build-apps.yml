@@ -186,7 +186,6 @@ jobs:
           cd out
           for f in *.apk; do mv "$f" "Stremio-Plus-Android.apk"; done
           for f in *Setup*.exe; do mv "$f" "Stremio-Plus-Windows-Installer.exe"; done
-          for f in *.AppImage; do mv "$f" "Stremio-Plus-Linux.AppImage"; done
           ls
           gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: download Stremio-Plus-Linux.AppImage, then make it executable." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux.AppImage
