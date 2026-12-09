@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -78,3 +81,26 @@ jobs:
         with:
           name: StremioPlus-Android
           path: android/app/build/outputs/apk/debug/*.apk
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: StremioPlus-Windows
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: StremioPlus-Android
+          path: out
+      - name: Publish a release with the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          for f in *.apk; do mv "$f" "Stremio-Plus-Android.apk"; done
+          for f in *Setup*.exe; do mv "$f" "Stremio-Plus-Windows-Installer.exe"; done
+          ls
+          gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe
