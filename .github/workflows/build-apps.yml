@@ -74,6 +74,18 @@ jobs:
           npx esbuild desktop/server/android-main.js --bundle --platform=node --target=node18 --outfile=build/nodejs/main.js --external:utp-native --external:wrtc --external:bufferutil --external:utf-8-validate --external:electron-webrtc --external:node-datachannel
           echo '{"name":"stremio-plus-server","version":"1.0.0","main":"main.js"}' > build/nodejs/package.json
       - run: npx cap add android
+      - name: Make it an Android TV app too (TV launcher, remote control)
+        run: |
+          python3 - <<'EOF'
+          import re
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          s=s.replace('<application','<uses-feature android:name="android.software.leanback" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n    <application',1)
+          s=s.replace('<application','<application android:banner="@mipmap/ic_launcher"',1)
+          s=s.replace('<category android:name="android.intent.category.LAUNCHER" />','<category android:name="android.intent.category.LAUNCHER" />\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />',1)
+          open(p,'w').write(s)
+          print(s)
+          EOF
       - run: npx cap sync android
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug

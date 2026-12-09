@@ -56,12 +56,25 @@ const Stream = ({ className, stream, playerType, downloadsEnabled, streamingServ
     const progress = typeof stream.progress === 'number' && stream.progress > 0 ? stream.progress : null;
     const thumbnail = typeof stream.thumbnail === 'string' && stream.thumbnail.length > 0 ? stream.thumbnail : null;
     const downloadLink = useMemo(() => {
-        return ensureVideoDownloadUrl(externalPlayer?.download, [
+        const fromCore = ensureVideoDownloadUrl(externalPlayer?.download, [
             streamingServer.baseUrl,
             streamingServer.remoteUrl,
             streamingServer.selected?.transportUrl,
         ]);
-    }, [externalPlayer?.download, streamingServer.baseUrl, streamingServer.remoteUrl, streamingServer.selected?.transportUrl]);
+        if (fromCore) {
+            return fromCore;
+        }
+        // Core gives no link when it thinks the streaming server is down: build it ourselves.
+        if (typeof stream.infoHash === 'string' && stream.infoHash.length === 40) {
+            const base = (streamingServer.baseUrl || streamingServer.selected?.transportUrl || 'http://127.0.0.1:11470').replace(/\/+$/, '');
+            const idx = typeof stream.fileIdx === 'number' ? stream.fileIdx : -1;
+            return `${base}/${stream.infoHash}/${idx}?download=1`;
+        }
+        if (typeof stream.url === 'string' && /^https?:\/\//i.test(stream.url)) {
+            return stream.url;
+        }
+        return null;
+    }, [externalPlayer?.download, stream.infoHash, stream.fileIdx, stream.url, streamingServer.baseUrl, streamingServer.remoteUrl, streamingServer.selected?.transportUrl]);
 
     const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         if (!(event.nativeEvent as Event & { togglePopupPrevented?: boolean }).togglePopupPrevented) {
