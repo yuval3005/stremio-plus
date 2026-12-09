@@ -75,6 +75,15 @@ const Library = ({ model }) => {
             {
                 profile.auth !== null ?
                     <div className={styles['library-content']}>
+                        {
+                            model === 'library' ?
+                                <div className={styles['view-switch']}>
+                                    <a className={classnames(styles['view-switch-item'], styles['active'])} href={'#/library'}>Library</a>
+                                    <a className={styles['view-switch-item']} href={'#/downloads'}>Downloaded</a>
+                                </div>
+                                :
+                                null
+                        }
                         <div className={styles['selectable-inputs-container']}>
                             <MultiselectMenu {...typeSelect} className={styles['select-input-container']} />
                             <Chips type={'chip'} {...sortChips} className={styles['select-input-container']} />

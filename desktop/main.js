@@ -2,7 +2,8 @@
 // (fixed so your login/settings, stored per-origin, survive restarts) and opens it in a window.
 // Torrent playback/downloads need a Stremio streaming server: the one from your installed
 // Stremio (http://127.0.0.1:11470), or your own server - set it in Settings > Streaming.
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
+const crypto = require('crypto');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
@@ -10,11 +11,105 @@ const { spawn } = require('child_process');
 
 const PORT = 47832;
 const BUILD_DIR = path.join(__dirname, '..', 'build');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const MIME = {
+    '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo', '.mov': 'video/quicktime', '.webm': 'video/webm', '.ts': 'video/mp2t', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+
+// ---- Downloads: saved to a folder you choose, listed in Library > Downloaded ----
+let config = {};
+let downloads = [];
+const activeItems = new Map();
+const dataFile = (name) => path.join(app.getPath('userData'), name);
+const loadJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(dataFile(name), 'utf8')); } catch (e) { return fallback; } };
+const saveJson = (name, value) => { try { fs.writeFileSync(dataFile(name), JSON.stringify(value)); } catch (e) { /* ignore */ } };
+
+const serveLocalFile = (req, res, id) => {
+    const entry = downloads.find((item) => item.id === id);
+    if (!entry || !fs.existsSync(entry.path)) { res.statusCode = 404; res.end('Not found'); return; }
+    const total = fs.statSync(entry.path).size;
+    let start = 0;
+    let end = total - 1;
+    const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    res.setHeader('Content-Type', MIME[path.extname(entry.path).toLowerCase()] || 'application/octet-stream');
+    res.setHeader('Accept-Ranges', 'bytes');
+    if (range) {
+        if (range[1] !== '') { start = parseInt(range[1], 10); if (range[2] !== '') end = Math.min(parseInt(range[2], 10), total - 1); }
+        else if (range[2] !== '') start = Math.max(total - parseInt(range[2], 10), 0);
+        res.statusCode = 206;
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+    }
+    res.setHeader('Content-Length', Math.max(end - start + 1, 0));
+    fs.createReadStream(entry.path, { start, end }).pipe(res);
+};
+
+const setupDownloads = (win) => {
+    config = loadJson('config.json', {});
+    downloads = loadJson('downloads.json', []).map((item) => (item.state === 'progressing' || item.state === 'paused' ? { ...item, state: 'interrupted' } : item));
+    let timer = null;
+    const push = () => { if (!win.isDestroyed()) win.webContents.send('downloads:update', downloads); };
+    const schedule = () => {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; saveJson('downloads.json', downloads); push(); }, 500);
+    };
+    win.webContents.session.on('will-download', (event, item) => {
+        if (!config.downloadDir || !fs.existsSync(config.downloadDir)) {
+            const chosen = dialog.showOpenDialogSync(win, { title: 'Choose a folder for your downloads', properties: ['openDirectory', 'createDirectory'] });
+            if (!chosen || chosen.length === 0) { item.cancel(); return; }
+            config.downloadDir = chosen[0];
+            saveJson('config.json', config);
+        }
+        let name = item.getFilename();
+        try { name = decodeURIComponent(name); } catch (e) { /* keep */ }
+        name = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'download';
+        const ext = path.extname(name);
+        const base = name.slice(0, name.length - ext.length);
+        let target = path.join(config.downloadDir, name);
+        for (let n = 2; fs.existsSync(target); n += 1) target = path.join(config.downloadDir, `${base} (${n})${ext}`);
+        item.setSavePath(target);
+        const entry = { id: crypto.randomUUID(), name: path.basename(target), path: target, size: item.getTotalBytes(), received: 0, state: 'progressing', startedAt: Date.now() };
+        downloads.unshift(entry);
+        activeItems.set(entry.id, item);
+        item.on('updated', (e, state) => {
+            entry.received = item.getReceivedBytes();
+            entry.size = item.getTotalBytes() || entry.size;
+            entry.state = state === 'interrupted' ? 'interrupted' : 'progressing';
+            schedule();
+        });
+        item.once('done', (e, state) => {
+            entry.received = item.getReceivedBytes();
+            entry.state = state;
+            activeItems.delete(entry.id);
+            saveJson('downloads.json', downloads);
+            push();
+        });
+        push();
+    });
+    ipcMain.handle('downloads:list', () => downloads);
+    ipcMain.handle('downloads:show', (e, id) => { const entry = downloads.find((item) => item.id === id); if (entry) shell.showItemInFolder(entry.path); });
+    ipcMain.handle('downloads:getFolder', () => config.downloadDir || null);
+    ipcMain.handle('downloads:chooseFolder', async () => {
+        const chosen = await dialog.showOpenDialog(win, { title: 'Choose a folder for your downloads', properties: ['openDirectory', 'createDirectory'] });
+        if (!chosen.canceled && chosen.filePaths[0]) { config.downloadDir = chosen.filePaths[0]; saveJson('config.json', config); }
+        return config.downloadDir || null;
+    });
+    ipcMain.handle('downloads:remove', (e, id, deleteFile) => {
+        const entry = downloads.find((item) => item.id === id);
+        if (!entry) return;
+        const active = activeItems.get(id);
+        if (active) { active.cancel(); activeItems.delete(id); }
+        downloads = downloads.filter((item) => item.id !== id);
+        saveJson('downloads.json', downloads);
+        if (deleteFile) fs.rm(entry.path, { force: true }, () => {});
+        push();
+    });
+};
 
 const serve = () => new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
         const urlPath = decodeURIComponent(req.url.split('?')[0]);
+        if (urlPath.startsWith('/local/')) {
+            serveLocalFile(req, res, urlPath.slice('/local/'.length));
+            return;
+        }
         let file = path.join(BUILD_DIR, urlPath);
         if (!file.startsWith(BUILD_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
             file = path.join(BUILD_DIR, 'index.html');
@@ -85,7 +180,9 @@ if (!app.requestSingleInstanceLock()) {
             icon: path.join(BUILD_DIR, 'images', 'icon_512x512.png'),
             backgroundColor: '#0c0b11',
             autoHideMenuBar: true,
+            webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
         });
+        setupDownloads(win);
         win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
         win.loadURL(`http://127.0.0.1:${PORT}/`);
     });

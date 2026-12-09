@@ -54,7 +54,7 @@ const Stream = ({ className, stream, playerType, downloadsEnabled, streamingServ
     const name = stream.name || addonName;
     const lastUsed = stream.lastUsed === true;
     const progress = typeof stream.progress === 'number' && stream.progress > 0 ? stream.progress : null;
-    const thumbnail = typeof stream.thumbnail === 'string' && stream.thumbnail.length > 0 ? stream.thumbnail : null;
+    const thumbnail = typeof stream.thumbnail === 'string' && stream.thumbnail.length > 0 && !stream.infoHash ? stream.thumbnail : null;
     const downloadLink = useMemo(() => {
         const fromCore = ensureVideoDownloadUrl(externalPlayer?.download, [
             streamingServer.baseUrl,
@@ -187,7 +187,6 @@ const Stream = ({ className, stream, playerType, downloadsEnabled, streamingServ
                         onClick={onDownloadClick}
                     >
                         <Icon className={styles['download-icon']} name={'download'} />
-                        <span>Download</span>
                     </a>
                     :
                     null
