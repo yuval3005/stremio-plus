@@ -51,6 +51,31 @@ jobs:
           path: |
             dist-desktop/*.exe
 
+  linux:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build
+      - run: npm install --no-save electron@33.4.11 electron-builder@25.1.8 webtorrent@1.9.7 esbuild@0.24.0
+      - name: Bundle the built-in streaming server
+        run: npx esbuild desktop/server/index.js --bundle --platform=node --target=node20 --outfile=desktop/torrent-server.js --external:utp-native --external:wrtc --external:bufferutil --external:utf-8-validate --external:electron-webrtc --external:node-datachannel
+      - name: Test the streaming server
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node desktop/server/smoke-test.js desktop/torrent-server.js
+      - run: npx electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StremioPlus-Linux
+          path: dist-desktop/*.AppImage
+
   android:
     needs: web
     runs-on: ubuntu-latest
@@ -139,7 +164,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
 
   release:
-    needs: [windows, android]
+    needs: [windows, android, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -150,6 +175,10 @@ jobs:
         with:
           name: StremioPlus-Android
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: StremioPlus-Linux
+          path: out
       - name: Publish a release with the downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -157,6 +186,7 @@ jobs:
           cd out
           for f in *.apk; do mv "$f" "Stremio-Plus-Android.apk"; done
           for f in *Setup*.exe; do mv "$f" "Stremio-Plus-Windows-Installer.exe"; done
+          for f in *.AppImage; do mv "$f" "Stremio-Plus-Linux.AppImage"; done
           ls
           gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe
+          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: download Stremio-Plus-Linux.AppImage, then make it executable." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux.AppImage

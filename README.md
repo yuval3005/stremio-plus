@@ -14,11 +14,13 @@
 | | |
 |---|---|
 | **Windows** (installer, adds a desktop icon) | [**Download Stremio-Plus-Windows-Installer.exe**](https://github.com/yuval3005/stremio-plus/releases/latest/download/Stremio-Plus-Windows-Installer.exe) |
+| **Linux** (AppImage) | [**Download Stremio-Plus-Linux.AppImage**](https://github.com/yuval3005/stremio-plus/releases/latest/download/Stremio-Plus-Linux.AppImage) |
 | **Android phone / Android TV** | [**Download Stremio-Plus-Android.apk**](https://github.com/yuval3005/stremio-plus/releases/latest/download/Stremio-Plus-Android.apk) |
 
 All builds: [Releases page](https://github.com/yuval3005/stremio-plus/releases/tag/latest). You need to be signed in to GitHub to download, because this repository is private.
 
 - **Windows:** run the installer. If Windows shows a blue "protected your PC" screen, click *More info*, then *Run anyway* (the app isn't code-signed).
+- **Linux:** make it runnable once (`chmod +x Stremio-Plus-Linux.AppImage`, or right-click → Properties → allow executing), then double-click it. On Ubuntu 22.04 or newer you may need `sudo apt install libfuse2`.
 - **Android:** open the `.apk` on the device and allow "install unknown apps" once. If the icon looks old after an update, uninstall the old version first.
 
 ## What's different from Stremio

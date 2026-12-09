@@ -16,3 +16,9 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+linux:
+  target:
+    - AppImage
+  category: AudioVideo
+  icon: assets/images/icon_512x512.png
+  artifactName: Stremio-Plus-Linux.${ext}

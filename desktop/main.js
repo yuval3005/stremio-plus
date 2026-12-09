@@ -9,6 +9,8 @@ const http = require('http');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
+if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox'); // AppImage can't use the setuid sandbox
+
 const PORT = 47832;
 const BUILD_DIR = path.join(__dirname, '..', 'build');
 const MIME = {
