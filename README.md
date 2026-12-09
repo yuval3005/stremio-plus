@@ -1,94 +1,49 @@
-<div align="center">
+<p align="center">
+  <img src="assets/images/icon_512x512.png" width="140" alt="Stremio Plus">
+</p>
 
-<img src="/assets/images/stremio_symbol.png" width="90" alt="Stremio logo">
+<h1 align="center">Stremio Plus</h1>
 
-# Stremio Web
+<p align="center">
+  A better-looking, faster-to-use Stremio, with proper filters, a big Download button,<br>
+  Hebrew titles and search, a Suggestions tab, and its own built-in streaming engine.
+</p>
 
-**Freedom to Stream** — the official web UI of [Stremio](https://www.stremio.com), a modern media center that's a one-stop solution for your video entertainment.
+## Download
 
-[![Build](https://github.com/Stremio/stremio-web/actions/workflows/build.yml/badge.svg)](https://github.com/Stremio/stremio-web/actions/workflows/build.yml)
-[![Github Page](https://img.shields.io/website?label=Page&logo=github&up_message=online&down_message=offline&url=https%3A%2F%2Fstremio.github.io%2Fstremio-web%2F)](https://stremio.github.io/stremio-web/development)
-[![Version](https://img.shields.io/github/package-json/v/Stremio/stremio-web/development?label=version&color=7b5bf5)](https://github.com/Stremio/stremio-web/releases)
-[![License](https://img.shields.io/github/license/Stremio/stremio-web?color=7b5bf5)](/LICENSE.md)
+| | |
+|---|---|
+| **Windows** (installer, adds a desktop icon) | [**Download Stremio-Plus-Windows-Installer.exe**](https://github.com/yuval3005/stremio-plus/releases/latest/download/Stremio-Plus-Windows-Installer.exe) |
+| **Android phone / Android TV** | [**Download Stremio-Plus-Android.apk**](https://github.com/yuval3005/stremio-plus/releases/latest/download/Stremio-Plus-Android.apk) |
 
-**[🌐 Open the Web App](https://web.stremio.com)** · [Website](https://www.stremio.com) · [Report a bug](https://github.com/Stremio/stremio-web/issues/new/choose)
+All builds: [Releases page](https://github.com/yuval3005/stremio-plus/releases/tag/latest). You need to be signed in to GitHub to download, because this repository is private.
 
-<img alt="Stremio board" width="100%" src="https://github.com/user-attachments/assets/b3597fcc-ee53-4c4c-82be-457844135230" />
+- **Windows:** run the installer. If Windows shows a blue "protected your PC" screen, click *More info*, then *Run anyway* (the app isn't code-signed).
+- **Android:** open the `.apk` on the device and allow "install unknown apps" once. If the icon looks old after an update, uninstall the old version first.
 
-</div>
+## What's different from Stremio
 
-## ✨ Features
+- **Discover filters:** pick several genres at once ("has all" / "has any"), filter by year and rating, hide what you've watched, and combine it all with New / Popular.
+- **Stream picker:** hides low-seed torrents and service rips, filter by resolution, sort, and a **Best pick** label.
+- **Download button** on every stream, with a **Library → Downloaded** page (Windows): choose a folder once, sort, search, and play your downloads.
+- **Suggestions tab:** give it titles you like and get 3 top picks plus 3 other choices, movies and series together.
+- **Hebrew:** Hebrew interface, official Hebrew titles, search in Hebrew with suggestions as you type.
+- **Built-in streaming engine** (open source, WebTorrent) on Windows and Android, so no second app is needed. On Windows you can switch to your installed Stremio's engine in *Settings → Streaming*.
+- **Android:** works on Android TV, and the phone's Back button goes back one screen. For the widest video format support (DTS, HEVC, 24 fps on TVs), choose an external player like Just Player or VLC in *Settings → Player*.
 
-- 🧩 **Addon-powered** — discover movies, series and channels from catalogs provided by [addons](https://web.stremio.com/#/addons)
-- 🔄 **Sync everywhere** — your library and Continue Watching follow your Stremio account across devices
-- 📺 **Casting** — play on the big screen via Chromecast
-- 💬 **Subtitles** — addon-provided or local, with customizable styling
-- ⌨️ **Keyboard-first player** — full playback control without touching the mouse
-- 🌍 **50+ languages** — community-translated via [stremio-translations](https://github.com/Stremio/stremio-translations)
-- 📱 **Installable** — runs as a standalone PWA
+## Known limits
 
-## 📸 Screenshots
+- The built-in engine sends files as they are. It can't convert unsupported video or audio formats on the fly.
+- The Downloaded page is Windows-only for now.
+- iPhone / iPad is not available.
 
-| Discover | Meta Details |
-|:---:|:---:|
-| ![Discover](https://github.com/user-attachments/assets/e89af0e8-8c53-4dac-a38a-464b5dfcf1a4) | ![Meta Details](https://github.com/user-attachments/assets/858a6946-d34a-4490-90c2-368b8714d501) |
+## Build it yourself
 
-## 🛠 How it works
+Every push to `main` builds everything automatically (see the *Actions* tab) and updates the **latest** release. To run it locally for development:
 
-The UI (this repo) is a React app, but the brains live in [stremio-core](https://github.com/Stremio/stremio-core) — Stremio's Rust engine compiled to WebAssembly and running in a Web Worker. The UI renders state, the core computes it. Playback goes through [stremio-video](https://github.com/Stremio/stremio-video), which picks the right player implementation for the environment.
-
-```mermaid
-flowchart LR
-    UI["React UI<br>(this repo)"] <--> Core["stremio-core<br>Rust → WASM, Web Worker"]
-    Core <--> API["Stremio API"]
-    Core <--> Addons["Addons"]
-    UI --> Video["stremio-video"]
 ```
-
-## 🚀 Getting started
-
-You'll need [Node.js](https://nodejs.org) 22+ and [pnpm](https://pnpm.io/installation) 11+.
-
-```bash
 pnpm install
 pnpm start
 ```
 
-The dev server runs at `http://localhost:8080`.
-
-| Command | Description |
-|---|---|
-| `pnpm start` | Development server with hot reload |
-| `pnpm run start-prod` | Development server in production mode |
-| `pnpm run build` | Production build |
-| `pnpm test` | Run tests |
-| `pnpm run lint` | Lint the source |
-| `pnpm run scan-translations` | Check for missing translation keys |
-
-### 🐳 Docker
-
-```bash
-docker build -t stremio-web .
-docker run -p 8080:8080 stremio-web
-```
-
-## 🤝 Contributing
-
-Bug reports and pull requests are welcome — [`good first issue`](https://github.com/Stremio/stremio-web/labels/good%20first%20issue) is a great place to start. Want Stremio in your language? Contribute to [stremio-translations](https://github.com/Stremio/stremio-translations). Please read the [Code of Conduct](/CODE_OF_CONDUCT.md) first.
-
-## 🧩 Ecosystem
-
-| Repository | What it is |
-|---|---|
-| [stremio-core](https://github.com/Stremio/stremio-core) | Rust engine: state, addon protocol, library, sync |
-| [stremio-video](https://github.com/Stremio/stremio-video) | Video player abstraction used by this UI |
-| [stremio-translations](https://github.com/Stremio/stremio-translations) | Community translations |
-| [stremio-addon-sdk](https://github.com/Stremio/stremio-addon-sdk) | Build your own addon in Node.js |
-
-## 💬 Community
-
-[Website](https://www.stremio.com) · [Blog](https://blog.stremio.com) · [Reddit](https://www.reddit.com/r/Stremio) · [X](https://x.com/stremio) · [Help center](https://stremio.zendesk.com/hc/en-us)
-
-## 📄 License
-
-Copyright © 2017-2026 Smart Code OOD. Released under the GPL-2.0 license — see [LICENSE](/LICENSE.md).
+Based on the open-source [stremio-web](https://github.com/Stremio/stremio-web). Not affiliated with Stremio.
