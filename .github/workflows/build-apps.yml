@@ -72,7 +72,11 @@ jobs:
         run: node desktop/server/smoke-test.js desktop/torrent-server.js
       - name: Packaging tools for .rpm and .pacman
         run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
-      - run: npx electron-builder --linux --x64 --arm64 --publish never
+      - name: Build AppImage, deb and tar.gz
+        run: npx electron-builder --linux AppImage deb tar.gz --x64 --arm64 --publish never
+      - name: Build rpm and pacman (extra, may fail without blocking the rest)
+        continue-on-error: true
+        run: npx electron-builder --linux rpm pacman --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: StremioPlus-Linux
