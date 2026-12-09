@@ -185,6 +185,26 @@ const App = () => {
         };
     }, [core.transport]);
 
+    // Android: the phone's/TV remote's Back button should go back one screen (not leave the app).
+    const goBackRef = React.useRef(null);
+    goBackRef.current = goBack;
+    const pathnameRef = React.useRef('/');
+    pathnameRef.current = location.pathname;
+    React.useEffect(() => {
+        const appPlugin = window.Capacitor?.Plugins?.App;
+        if (!appPlugin || typeof appPlugin.addListener !== 'function') return undefined;
+        const registration = appPlugin.addListener('backButton', () => {
+            if (pathnameRef.current === '/' || pathnameRef.current === '') {
+                if (typeof appPlugin.minimizeApp === 'function') appPlugin.minimizeApp();
+                return;
+            }
+            goBackRef.current();
+        });
+        return () => {
+            Promise.resolve(registration).then((handle) => handle?.remove?.()).catch(() => {});
+        };
+    }, []);
+
     // The built-in streaming server can finish starting after the app does: if the first check failed,
     // ask again every few seconds (up to ~30 s) so the "streaming server unavailable" state clears itself.
     const streamingServerState = useStreamingServer();

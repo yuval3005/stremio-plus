@@ -67,13 +67,54 @@ jobs:
         with:
           name: web-build
           path: build
-      - run: npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 webtorrent@1.9.7 esbuild@0.24.0 https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz
+      - run: npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 webtorrent@1.9.7 esbuild@0.24.0 https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz
       - name: Bundle the built-in streaming server for the phone
         run: |
           mkdir -p build/nodejs
           npx esbuild desktop/server/android-main.js --bundle --platform=node --target=node18 --outfile=build/nodejs/main.js --external:utp-native --external:wrtc --external:bufferutil --external:utf-8-validate --external:electron-webrtc --external:node-datachannel
           echo '{"name":"stremio-plus-server","version":"1.0.0","main":"main.js"}' > build/nodejs/package.json
       - run: npx cap add android
+      - name: Use the Stremio Plus icon and splash screen
+        run: |
+          pip install pillow
+          python3 - <<'EOF'
+          import glob, os
+          from PIL import Image, ImageDraw
+          icon = Image.open('assets/images/icon_512x512.png').convert('RGBA')
+          res = 'android/app/src/main/res'
+          dark = (12, 11, 17, 255)
+          def fit(size, scale):
+              s = int(size * scale)
+              return icon.resize((s, s), Image.LANCZOS)
+          def centered(canvas_size, scale, bg):
+              canvas = Image.new('RGBA', (canvas_size, canvas_size), bg)
+              small = fit(canvas_size, scale)
+              canvas.alpha_composite(small, ((canvas_size - small.width) // 2, (canvas_size - small.height) // 2))
+              return canvas
+          for density, legacy, adaptive in [('mdpi', 48, 108), ('hdpi', 72, 162), ('xhdpi', 96, 216), ('xxhdpi', 144, 324), ('xxxhdpi', 192, 432)]:
+              folder = f'{res}/mipmap-{density}'
+              os.makedirs(folder, exist_ok=True)
+              square = centered(legacy, 0.8, dark)
+              mask = Image.new('L', (legacy, legacy), 0)
+              ImageDraw.Draw(mask).rounded_rectangle((0, 0, legacy - 1, legacy - 1), radius=legacy // 5, fill=255)
+              rounded = Image.new('RGBA', (legacy, legacy), (0, 0, 0, 0)); rounded.paste(square, (0, 0), mask)
+              rounded.save(f'{folder}/ic_launcher.png')
+              circle_mask = Image.new('L', (legacy, legacy), 0)
+              ImageDraw.Draw(circle_mask).ellipse((0, 0, legacy - 1, legacy - 1), fill=255)
+              circle = Image.new('RGBA', (legacy, legacy), (0, 0, 0, 0)); circle.paste(square, (0, 0), circle_mask)
+              circle.save(f'{folder}/ic_launcher_round.png')
+              centered(adaptive, 0.6, (0, 0, 0, 0)).save(f'{folder}/ic_launcher_foreground.png')
+          os.makedirs(f'{res}/values', exist_ok=True)
+          open(f'{res}/values/ic_launcher_background.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0C0B11</color>\n</resources>\n')
+          for path in glob.glob(f'{res}/drawable*/splash.png'):
+              w, h = Image.open(path).size
+              canvas = Image.new('RGBA', (w, h), dark)
+              size = int(min(w, h) * 0.35)
+              small = icon.resize((size, size), Image.LANCZOS)
+              canvas.alpha_composite(small, ((w - size) // 2, (h - size) // 2))
+              canvas.save(path)
+          print('icons done')
+          EOF
       - name: Make it an Android TV app too (TV launcher, remote control)
         run: |
           python3 - <<'EOF'
