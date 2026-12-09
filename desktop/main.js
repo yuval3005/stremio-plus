@@ -9,7 +9,11 @@ const http = require('http');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
-if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox'); // AppImage can't use the setuid sandbox
+if (process.platform === 'linux') {
+    app.commandLine.appendSwitch('no-sandbox'); // AppImage can't use the setuid sandbox
+    // A blank window is common on Linux (Wayland / some GPU drivers): draw in software unless asked otherwise.
+    if (!process.env.STREMIO_PLUS_GPU) app.disableHardwareAcceleration();
+}
 
 const PORT = 47832;
 const BUILD_DIR = path.join(__dirname, '..', 'build');
@@ -216,6 +220,12 @@ if (!app.requestSingleInstanceLock()) {
             webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
         });
         setupDownloads(win);
+        const logFile = path.join(app.getPath('userData'), 'log.txt');
+        const log = (line) => { try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`); } catch (e) { /* ignore */ } };
+        log(`start ${app.getVersion()} on ${process.platform}`);
+        win.webContents.on('did-fail-load', (e, code, description, url) => log(`did-fail-load ${code} ${description} ${url}`));
+        win.webContents.on('render-process-gone', (e, details) => log(`render-process-gone ${details.reason}`));
+        win.webContents.on('console-message', (e, level, message, line, source) => { if (level >= 2) log(`console ${message} (${source}:${line})`); });
         win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
         win.loadURL(`http://127.0.0.1:${PORT}/`);
     });
