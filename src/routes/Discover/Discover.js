@@ -433,7 +433,7 @@ const Discover = () => {
             <div className={styles['discover-content']}>
                 <div className={styles['catalog-container']}>
                     <div className={classnames(styles['selectable-inputs-container'], { [styles['epg-inputs']]: isEpgLayout })}>
-                        {isMobile ? <div className={styles['mobile-filters']}>
+                        {isMobile ? <div className={styles['mobile-stack']}><div className={styles['mobile-filters']}>
                             <div className={styles['catalog-summary']}>
                                 <div className={styles['catalog-type']}>{selectedTypeOption?.label ?? t('SELECT_TYPE')}</div>
                                 <div className={styles['catalog-name']} title={selectedCatalogOption?.label}>{selectedCatalogOption?.label ?? t('SELECT_CATALOG')}</div>
@@ -450,6 +450,17 @@ const Discover = () => {
                                 <span>{t('FILTERS')}</span>
                                 {activeFilterCount > 0 && <span className={styles['filter-count']}>{activeFilterCount}</span>}
                             </Button>
+                        </div>
+                        {!isEpgLayout && catalogItems !== null ?
+                            <div className={styles['mobile-client-filters']}>
+                                <ClientFiltersBar
+                                    filters={clientFilters}
+                                    genres={clientGenres}
+                                    onChange={setClientFilters}
+                                />
+                            </div>
+                            :
+                            null}
                         </div> : <div className={styles['selectable-inputs']}>
                             {selectInputs.filter(({ id }) => id !== 'extra:genre').map(({ title, options, value, onSelect }, index) => (
                                 <MultiselectMenu
@@ -537,7 +548,7 @@ const Discover = () => {
                     :
                     null
             }
-            <FiltersSheet inputs={selectInputs} show={isMobile && filtersOpen} onCloseRequest={closeFilters} />
+            <FiltersSheet inputs={selectInputs.filter(({ id }) => id !== 'extra:genre')} show={isMobile && filtersOpen} onCloseRequest={closeFilters} />
             {
                 filtersOpen && !isMobile ?
                     <ModalDialog title={t('CATALOG_FILTERS')} className={styles['selectable-inputs-modal']} onCloseRequest={closeFilters}>
