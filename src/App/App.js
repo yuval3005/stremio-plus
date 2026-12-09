@@ -9,7 +9,7 @@ const { default: themes } = require('stremio/themes');
 const { useCore } = require('stremio/core');
 const { Routes, useGoBack } = require('stremio-router');
 const { Chromecast, ServicesProvider, GamepadProvider } = require('stremio/services');
-const { FullscreenProvider, ToastProvider, TooltipProvider, ShortcutsProvider, DiscordProvider, CONSTANTS, useBinaryState, useProfile, withCoreSuspender, usePlatform } = require('stremio/common');
+const { FullscreenProvider, ToastProvider, TooltipProvider, ShortcutsProvider, DiscordProvider, CONSTANTS, useBinaryState, useProfile, useStreamingServer, withCoreSuspender, usePlatform } = require('stremio/common');
 const SearchParamsHandler = require('./SearchParamsHandler');
 const DeepLinkHandler = require('./DeepLinkHandler');
 const { default: ShellOpenHandler } = require('./ShellOpenHandler');
@@ -184,6 +184,24 @@ const App = () => {
             window.removeEventListener('focus', onWindowFocus);
         };
     }, [core.transport]);
+
+    // The built-in streaming server can finish starting after the app does: if the first check failed,
+    // ask again every few seconds (up to ~30 s) so the "streaming server unavailable" state clears itself.
+    const streamingServerState = useStreamingServer();
+    const streamingServerFailed = streamingServerState.settings !== null && streamingServerState.settings.type === 'Err';
+    React.useEffect(() => {
+        if (!streamingServerFailed) return undefined;
+        let tries = 0;
+        const timer = setInterval(() => {
+            tries += 1;
+            if (tries > 12) {
+                clearInterval(timer);
+                return;
+            }
+            core.transport.dispatch({ action: 'StreamingServer', args: { action: 'Reload' } });
+        }, 2500);
+        return () => clearInterval(timer);
+    }, [streamingServerFailed, core.transport]);
 
     return (
         <ServicesProvider services={services}>

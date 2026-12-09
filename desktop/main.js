@@ -202,7 +202,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
     app.whenReady().then(async () => {
         config = loadJson('config.json', {});
-        startStremioServer().catch(() => {});
+        await startStremioServer().catch(() => {});
         await serve();
         const win = new BrowserWindow({
             width: 1400,
