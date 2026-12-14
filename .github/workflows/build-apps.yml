@@ -24,8 +24,8 @@ jobs:
         run: |
           D=node_modules/@stremio/stremio-video
           ls $D/src
-          sed -n 690,735p $D/src/HTMLVideo/HTMLVideo.js
-          cat $D/src/HTMLVideo/hlsConfig.js
+          cat $D/src/supportsTranscoding.js
+          cat $D/src/withStreamingServer/withStreamingServer.js
       - run: pnpm build
       - uses: actions/upload-artifact@v4
         with:
