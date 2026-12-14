@@ -96,7 +96,7 @@ jobs:
         run: |
           node desktop/prepare-ffmpeg.js x64
           mkdir -p desktop/bin-arm64
-          echo "no ffmpeg bundled for ARM yet" > desktop/bin-arm64/README.txt
+          node desktop/prepare-ffmpeg.js arm64 || echo "no ffmpeg bundled for ARM this time" > desktop/bin-arm64/README.txt
       - name: Test the conversion (AC3 sound to AAC)
         continue-on-error: true
         timeout-minutes: 5
