@@ -24,7 +24,8 @@ jobs:
         run: |
           D=node_modules/@stremio/stremio-video
           ls $D/src
-          grep -rn -i "m3u8\|hls" $D/src --include=*.js | grep -v "^.*//" | head -40
+          sed -n 690,735p $D/src/HTMLVideo/HTMLVideo.js
+          cat $D/src/HTMLVideo/hlsConfig.js
       - run: pnpm build
       - uses: actions/upload-artifact@v4
         with:
