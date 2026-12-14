@@ -18,6 +18,16 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Put the TMDB key in from the private GitHub secret (if one is set)
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: |
+          if [ -n "$TMDB_KEY" ]; then
+            printf "module.exports = '%s';\n" "$TMDB_KEY" > src/common/tmdbKey.js
+            echo "TMDB key taken from the secret"
+          else
+            echo "No TMDB_KEY secret set - using the key in the code"
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Stamp the build number (used by the in-app update check)
