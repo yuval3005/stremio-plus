@@ -20,6 +20,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Stamp the build number (used by the in-app update check)
+        run: echo '{"build": ${{ github.run_number }}}' > build/build-info.json
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
@@ -218,4 +220,4 @@ jobs:
           done
           ls
           gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: pick the file for your distro (AppImage, deb, rpm, pacman or tar.gz; x64 for normal PCs, arm64 for ARM)." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux-*
+          gh release create latest --repo "$GITHUB_REPOSITORY" --title "Stremio Plus (latest build)" --notes "Build ${{ github.run_number }}. Windows: download Stremio-Plus-Windows-Installer.exe. Android: download Stremio-Plus-Android.apk. Linux: pick the file for your distro (AppImage, deb, rpm, pacman or tar.gz; x64 for normal PCs, arm64 for ARM)." Stremio-Plus-Android.apk Stremio-Plus-Windows-Installer.exe Stremio-Plus-Linux-*

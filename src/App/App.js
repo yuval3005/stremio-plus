@@ -14,6 +14,7 @@ const SearchParamsHandler = require('./SearchParamsHandler');
 const DeepLinkHandler = require('./DeepLinkHandler');
 const { default: ShellOpenHandler } = require('./ShellOpenHandler');
 const { default: UpdaterBanner } = require('./UpdaterBanner');
+const PlusUpdateBanner = require('./PlusUpdateBanner/PlusUpdateBanner');
 const { default: ShortcutsModal } = require('./ShortcutsModal');
 const { default: GamepadModal } = require('./GamepadModal');
 const { default: ProfileSessionGate } = require('./ProfileSessionGate');
@@ -247,6 +248,7 @@ const App = () => {
                                     <SearchParamsHandler />
                                     <DeepLinkHandler />
                                     <ShellOpenHandler />
+                                    <PlusUpdateBanner />
                                     <UpdaterBanner className={styles['updater-banner-container']} />
                                     <ProfileSessionGate>
                                         <ProtectedRoutes />

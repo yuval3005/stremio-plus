@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld('stremioPlusDesktop', {
     chooseFolder: () => ipcRenderer.invoke('downloads:chooseFolder'),
     getEngine: () => ipcRenderer.invoke('engine:get'),
     setEngine: (mode) => ipcRenderer.invoke('engine:set', mode),
+    installUpdate: () => ipcRenderer.invoke('update:install'),
     localUrl: (id) => `http://127.0.0.1:47832/local/${id}`
 });

@@ -2,7 +2,7 @@
 // (fixed so your login/settings, stored per-origin, survive restarts) and opens it in a window.
 // Torrent playback/downloads need a Stremio streaming server: the one from your installed
 // Stremio (http://127.0.0.1:11470), or your own server - set it in Settings > Streaming.
-const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain, net } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const http = require('http');
@@ -141,16 +141,20 @@ const startInstalledStremio = async () => {
     if (process.platform !== 'win32') return false;
     const local = process.env.LOCALAPPDATA || '';
     const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+    const lnv = path.join(local, 'Programs', 'LNV');
+    let lnvFolders = [];
+    try { lnvFolders = fs.readdirSync(lnv).map((name) => path.join(lnv, name)); } catch (e) { /* not there */ }
     const folders = [
-        path.join(local, 'Programs', 'LNV', 'Stremio-4'),
+        ...lnvFolders,
         path.join(local, 'Programs', 'Stremio'),
-        ...programs.flatMap((dir) => [path.join(dir, 'Stremio'), path.join(dir, 'LNV', 'Stremio-4')])
+        ...programs.flatMap((dir) => [path.join(dir, 'Stremio'), path.join(dir, 'LNV', 'Stremio-4'), path.join(dir, 'LNV', 'Stremio-5')])
     ];
     for (const folder of folders) {
         const runtime = path.join(folder, 'stremio-runtime.exe');
         const script = path.join(folder, 'server.js');
         if (fs.existsSync(runtime) && fs.existsSync(script)) {
-            serverProcess = spawn(runtime, [script], { cwd: folder, windowsHide: true, stdio: 'ignore' });
+            // NO_CORS is what the real Stremio app sets: without it the server refuses requests from other web addresses.
+            serverProcess = spawn(runtime, [script], { cwd: folder, windowsHide: true, stdio: 'ignore', env: { ...process.env, NO_CORS: '1' } });
             serverProcess.on('error', () => { serverProcess = null; });
             return true;
         }
@@ -167,6 +171,7 @@ const startInstalledStremio = async () => {
 // Two engines, switchable in Settings > Streaming: the built-in open-source one (default)
 // or the one from the Stremio you have installed.
 let ownServer = null;
+let mainWindow = null;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const startBuiltIn = async () => {
     ownServer = await require('./torrent-server.js').start({ port: 11470 });
@@ -181,7 +186,7 @@ const applyEngine = async (mode) => {
     if (mode === 'installed') {
         if (await serverRunning()) return { ok: true };
         if (!(await startInstalledStremio())) return { ok: false, message: 'Stremio is not installed on this PC.' };
-        for (let i = 0; i < 10; i += 1) { await wait(500); if (await serverRunning()) return { ok: true }; }
+        for (let i = 0; i < 60; i += 1) { await wait(500); if (await serverRunning()) return { ok: true }; }
         return { ok: false, message: 'Stremio is installed but its streaming engine did not start.' };
     }
     if (await serverRunning()) return { ok: false, message: 'Another streaming engine is already running (maybe the Stremio app). Close it first.' };
@@ -189,16 +194,41 @@ const applyEngine = async (mode) => {
 };
 const startStremioServer = async () => {
     if (await serverRunning()) return;
-    if (config.engine === 'installed') {
-        if (await startInstalledStremio()) return;
+    if (config.engine === 'installed' && await startInstalledStremio()) {
+        for (let i = 0; i < 60; i += 1) { await wait(500); if (await serverRunning()) return; }
+        await stopEngines(); // the installed engine never came up: use the built-in one instead
     }
     try { await startBuiltIn(); } catch (e) { await startInstalledStremio(); }
 };
+
+// One-click update: download the newest installer from GitHub, start it and close the app.
+// (Linux: opens the download page, since each distro uses a different package.)
+const RELEASE_DOWNLOAD = 'https://github.com/yuval3005/stremio-plus/releases/latest/download/';
+ipcMain.handle('update:install', async () => {
+    try {
+        if (process.platform !== 'win32') {
+            await shell.openExternal('https://github.com/yuval3005/stremio-plus/releases/latest');
+            return { ok: true };
+        }
+        const response = await net.fetch(`${RELEASE_DOWNLOAD}Stremio-Plus-Windows-Installer.exe`);
+        if (!response.ok) return { ok: false };
+        const file = path.join(app.getPath('temp'), 'Stremio-Plus-Update.exe');
+        fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+        spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
+        setTimeout(() => app.quit(), 800);
+        return { ok: true };
+    } catch (e) {
+        return { ok: false };
+    }
+});
 ipcMain.handle('engine:get', () => ({ mode: config.engine === 'installed' ? 'installed' : 'builtin', supported: process.platform === 'win32' }));
 ipcMain.handle('engine:set', async (e, mode) => {
     const next = mode === 'installed' ? 'installed' : 'builtin';
     const result = await applyEngine(next);
-    if (result.ok) { config.engine = next; saveJson('config.json', config); }
+    if (result.ok) {
+        config.engine = next; saveJson('config.json', config);
+        setTimeout(() => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload(); }, 600);
+    }
     else await applyEngine(config.engine === 'installed' ? 'installed' : 'builtin');
     return { ...result, mode: config.engine === 'installed' ? 'installed' : 'builtin' };
 });
@@ -221,6 +251,7 @@ if (!app.requestSingleInstanceLock()) {
             autoHideMenuBar: true,
             webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
         });
+        mainWindow = win;
         setupDownloads(win);
         const logFile = path.join(app.getPath('userData'), 'log.txt');
         const log = (line) => { try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`); } catch (e) { /* ignore */ } };
