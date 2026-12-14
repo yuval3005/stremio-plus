@@ -19,6 +19,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Inspect the video player (diagnostic)
+        continue-on-error: true
+        run: |
+          D=node_modules/@stremio/stremio-video
+          ls $D/src
+          grep -rn -i "m3u8\|hls" $D/src --include=*.js | grep -v "^.*//" | head -40
       - run: pnpm build
       - uses: actions/upload-artifact@v4
         with:

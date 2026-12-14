@@ -10,14 +10,38 @@ const WebTorrent = require('webtorrent');
 
 const DEFAULT_TRACKERS = [
     'udp://tracker.opentrackr.org:1337/announce',
-    'udp://open.demonii.com:1337/announce',
-    'udp://tracker.torrent.eu.org:451/announce',
     'udp://open.stealth.si:80/announce',
+    'udp://tracker.torrent.eu.org:451/announce',
     'udp://exodus.desync.com:6969/announce',
-    'udp://tracker.openbittorrent.com:6969/announce',
+    'udp://open.demonii.com:1337/announce',
+    'udp://explodie.org:6969/announce',
+    'udp://tracker.moeking.me:6969/announce',
+    'udp://tracker.tiny-vps.com:6969/announce',
     'udp://tracker.dler.org:6969/announce',
-    'udp://opentracker.i2p.rocks:6969/announce'
+    'udp://opentracker.i2p.rocks:6969/announce',
+    'udp://tracker1.bt.moack.co.kr:80/announce',
+    'udp://tracker.theoks.net:6969/announce',
+    'udp://p4p.arenabg.com:1337/announce',
+    'udp://tracker.0x7c0.com:6969/announce',
+    'udp://www.torrent.eu.org:451/announce',
+    'udp://retracker.lanta-net.ru:2710/announce',
+    'udp://tracker.openbittorrent.com:6969/announce',
+    'https://tracker.tamersunion.org:443/announce'
 ];
+let extraTrackers = [];
+// Refresh a community list of working trackers in the background (cached on disk, silent on failure).
+const refreshTrackers = (cacheFile) => {
+    try { extraTrackers = fs.readFileSync(cacheFile, 'utf8').split('\n').map((t) => t.trim()).filter(Boolean); } catch (e) { /* none yet */ }
+    require('https').get('https://raw.githubusercontent.com/ngosang/trackerslist/master/trackers_best.txt', (res) => {
+        if (res.statusCode !== 200) { res.resume(); return; }
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => {
+            const list = body.split('\n').map((t) => t.trim()).filter((t) => /^(udp|http|https):\/\//.test(t)).slice(0, 40);
+            if (list.length > 0) { extraTrackers = list; try { fs.writeFileSync(cacheFile, list.join('\n')); } catch (e) { /* ignore */ } }
+        });
+    }).on('error', () => {}).setTimeout(8000, function onTimeout() { this.destroy(); });
+};
 const MIME = {
     '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mkv': 'video/x-matroska', '.webm': 'video/webm',
     '.avi': 'video/x-msvideo', '.mov': 'video/quicktime', '.ts': 'video/mp2t', '.mp3': 'audio/mpeg',
@@ -27,7 +51,8 @@ const VIDEO = /\.(mp4|m4v|mkv|webm|avi|mov|ts|wmv|flv)$/i;
 const MAX_TORRENTS = 3;
 
 const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdir(), 'stremio-plus-cache') } = {}) => new Promise((resolve, reject) => {
-    const client = new WebTorrent({ maxConns: 100 });
+    const client = new WebTorrent({ maxConns: 200 });
+    refreshTrackers(path.join(os.tmpdir(), 'stremio-plus-trackers.txt'));
     client.on('error', () => {});
     const baseUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`;
     const order = [];
@@ -74,8 +99,8 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         };
         const ready = (torrent) => (torrent.ready ? finish(torrent) : torrent.once('ready', () => finish(torrent)));
         if (existing) return ready(existing);
-        const magnet = `magnet:?xt=urn:btih:${infoHash}${[...new Set([...trackers, ...DEFAULT_TRACKERS])].map((t) => `&tr=${encodeURIComponent(t)}`).join('')}`;
-        const timer = setTimeout(() => rejectTorrent(new Error('No peers found')), 60000);
+        const magnet = `magnet:?xt=urn:btih:${infoHash}${[...new Set([...trackers, ...DEFAULT_TRACKERS, ...extraTrackers])].map((t) => `&tr=${encodeURIComponent(t)}`).join('')}`;
+        const timer = setTimeout(() => rejectTorrent(new Error('No peers found')), 120000);
         const torrent = client.add(magnet, { path: cacheDir });
         torrent.once('error', (error) => { clearTimeout(timer); rejectTorrent(error); });
         torrent.once('ready', () => { clearTimeout(timer); finish(torrent); });
@@ -107,6 +132,12 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         }
         const file = pickFile(torrent, idx);
         if (!file) { cors(res); res.statusCode = 404; res.end('No file'); return; }
+        // Don't download the rest of a season pack: only the file being watched, read-ahead first.
+        if (torrent.__selected !== file.path) {
+            torrent.__selected = file.path;
+            try { torrent.deselect(0, torrent.pieces.length - 1, 0); } catch (e) { /* ignore */ }
+            file.select();
+        }
         const total = file.length;
         let startByte = 0;
         let endByte = total - 1;
