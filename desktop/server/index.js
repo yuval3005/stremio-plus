@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const WebTorrent = require('webtorrent');
+const transcode = require('./transcode');
 
 const DEFAULT_TRACKERS = [
     'udp://tracker.opentrackr.org:1337/announce',
@@ -177,6 +178,7 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
         if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
         const [first, second, third] = parts;
+        if (first === 'hlsv2') { transcode.handle(req, res, parts, url, { cors, json, cacheDir }).catch(() => res.destroy()); return undefined; }
         if (first === 'settings') return json(res, settings());
         if (first === 'heartbeat') return json(res, { success: true });
         if (first === 'network-info') return json(res, { availableInterfaces: ['127.0.0.1'] });
@@ -203,7 +205,7 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
     server.on('error', reject);
     server.listen(port, host, () => resolve({
         port,
-        close: () => { client.destroy(); server.close(); fs.rm(cacheDir, { recursive: true, force: true }, () => {}); }
+        close: () => { transcode.shutdown(); client.destroy(); server.close(); fs.rm(cacheDir, { recursive: true, force: true }, () => {}); }
     }));
 });
 

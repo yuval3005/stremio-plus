@@ -9,6 +9,9 @@ files:
 extraMetadata:
   main: desktop/main.js
 win:
+  extraResources:
+    - from: desktop/bin-x64
+      to: bin
   target:
     - nsis      # installer
     - portable  # single .exe, no install
@@ -17,6 +20,9 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
+  extraResources:
+    - from: desktop/bin-${arch}
+      to: bin
   target:
     - AppImage   # any distro
     - deb        # Debian, Ubuntu, Mint, Pop!_OS, Kali ...

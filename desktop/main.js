@@ -15,6 +15,8 @@ if (process.platform === 'linux') {
     if (!process.env.STREMIO_PLUS_GPU) app.disableHardwareAcceleration();
 }
 
+if (app.isPackaged) process.env.STREMIO_PLUS_FFMPEG_DIR = path.join(process.resourcesPath, 'bin');
+
 const PORT = 47832;
 const BUILD_DIR = path.join(__dirname, '..', 'build');
 const MIME = {
