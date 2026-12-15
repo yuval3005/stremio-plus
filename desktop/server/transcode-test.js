@@ -27,7 +27,7 @@ const fileServer = http.createServer((req, res) => {
 });
 
 const get = (url) => new Promise((resolve, reject) => {
-    http.get(url, (res) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks), type: res.headers['content-type'] })); }).on('error', reject);
+    http.get(url, { headers: { 'x-stremio-plus': '1' } }, (res) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks), type: res.headers['content-type'] })); }).on('error', reject);
 });
 const check = (condition, message) => { console.log(condition ? 'ok  ' : 'FAIL', message); if (!condition) process.exitCode = 1; };
 
@@ -68,6 +68,10 @@ const check = (condition, message) => { console.log(condition ? 'ok  ' : 'FAIL',
     check(entry && entry.state === 'completed' && entry.size > 1000, `download finished (${entry && entry.state}, ${entry && entry.size} bytes)`);
     const piece = await new Promise((resolve, reject) => http.get(`${base}/plus/file/${entry.id}`, { headers: { Range: 'bytes=0-99' } }, (res) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => resolve({ status: res.statusCode, length: Buffer.concat(c).length })); }).on('error', reject));
     check(piece.status === 206 && piece.length === 100, `saved file plays with range requests (${piece.status}, ${piece.length} bytes)`);
+    const foreign = await new Promise((resolve, reject) => http.get(`${base}/plus/downloads`, { headers: { Origin: 'https://evil.example' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+    check(foreign === 403, `a web page from another site is refused (${foreign})`);
+    const noHeader = await new Promise((resolve, reject) => http.get(`${base}/plus/downloads/remove?id=${entry.id}`, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+    check(noHeader === 403, `changes without the app header are refused (${noHeader})`);
     await get(`${base}/plus/downloads/remove?id=${entry.id}&deleteFile=1`);
     check(JSON.parse((await get(`${base}/plus/downloads`)).body.toString()).length === 0, 'download removed from the list');
     server.close();

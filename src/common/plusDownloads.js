@@ -2,6 +2,7 @@
 //  - Windows / Linux desktop apps: the Electron bridge (window.stremioPlusDesktop)
 //  - Android app: the built-in engine's /plus/downloads endpoints
 const ENGINE = 'http://127.0.0.1:11470';
+const PLUS_HEADER = { 'x-stremio-plus': '1' };
 
 const isAndroidApp = () => {
     try {
@@ -34,7 +35,7 @@ const androidBridge = () => {
                 if (listeners.size === 0 && timer) { clearInterval(timer); timer = null; }
             };
         },
-        remove: (id, deleteFile) => fetch(`${ENGINE}/plus/downloads/remove?id=${encodeURIComponent(id)}&deleteFile=${deleteFile ? 1 : 0}`).then(() => poll()),
+        remove: (id, deleteFile) => fetch(`${ENGINE}/plus/downloads/remove?id=${encodeURIComponent(id)}&deleteFile=${deleteFile ? 1 : 0}`, { headers: PLUS_HEADER }).then(() => poll()),
         show: () => Promise.resolve(),
         getFolder: () => Promise.resolve('inside the app (Stremio Plus > Downloaded)'),
         chooseFolder: () => Promise.resolve(null),
@@ -44,7 +45,7 @@ const androidBridge = () => {
             if (infoHash) { query.set('infoHash', infoHash); query.set('idx', String(typeof fileIdx === 'number' ? fileIdx : -1)); }
             if (url) query.set('url', url);
             if (name) query.set('name', name);
-            return fetch(`${ENGINE}/plus/downloads/add?${query.toString()}`).then((response) => response.json()).then((data) => Boolean(data && data.ok));
+            return fetch(`${ENGINE}/plus/downloads/add?${query.toString()}`, { headers: PLUS_HEADER }).then((response) => response.json()).then((data) => Boolean(data && data.ok));
         },
     };
 };

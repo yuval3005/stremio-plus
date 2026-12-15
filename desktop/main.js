@@ -113,13 +113,14 @@ const setupDownloads = (win) => {
 
 const serve = () => new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-        const urlPath = decodeURIComponent(req.url.split('?')[0]);
+        let urlPath;
+        try { urlPath = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.statusCode = 400; res.end('Bad request'); return; }
         if (urlPath.startsWith('/local/')) {
             serveLocalFile(req, res, urlPath.slice('/local/'.length));
             return;
         }
         let file = path.join(BUILD_DIR, urlPath);
-        if (!file.startsWith(BUILD_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        if (!file.startsWith(BUILD_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
             file = path.join(BUILD_DIR, 'index.html');
         }
         res.setHeader('Content-Type', MIME[path.extname(file)] || 'application/octet-stream');
@@ -259,7 +260,11 @@ if (!app.requestSingleInstanceLock()) {
         win.webContents.on('did-fail-load', (e, code, description, url) => log(`did-fail-load ${code} ${description} ${url}`));
         win.webContents.on('render-process-gone', (e, details) => log(`render-process-gone ${details.reason}`));
         win.webContents.on('console-message', (e, level, message, line, source) => { if (level >= 2) log(`console ${message} (${source}:${line})`); });
-        win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+        // Only ever hand normal web links to the system browser, and never let the app window navigate away from itself.
+        win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+        win.webContents.on('will-navigate', (event, url) => {
+            if (!url.startsWith(`http://127.0.0.1:${PORT}/`)) { event.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); }
+        });
         win.loadURL(`http://127.0.0.1:${PORT}/`);
     });
     app.on('window-all-closed', () => app.quit());

@@ -114,7 +114,13 @@ module.exports = ({ client, dir, trackers, cors, json }) => {
         stream.pipe(res);
     };
 
+    // Only the app itself may use these endpoints: other web pages open on the same device must not be able to
+    // list, start or delete downloads. (Browsers add an Origin header to cross-site requests; changes also need a custom header.)
+    const ALLOWED_ORIGINS = ['http://127.0.0.1:47832', 'http://localhost', 'https://localhost', 'capacitor://localhost', 'http://127.0.0.1:11470', 'http://127.0.0.1:8080', 'http://127.0.0.1:47831'];
     const handle = (req, res, parts, url) => {
+        const origin = req.headers.origin;
+        if (origin && !ALLOWED_ORIGINS.includes(origin)) { res.statusCode = 403; res.end('Forbidden'); return; }
+        if (parts[1] === 'downloads' && (parts[2] === 'add' || parts[2] === 'remove') && req.headers['x-stremio-plus'] !== '1') { res.statusCode = 403; res.end('Forbidden'); return; }
         if (parts[1] === 'file') { serveFile(req, res, find(parts[2])); return; }
         if (parts[1] !== 'downloads') { cors(res); res.statusCode = 404; res.end('Not found'); return; }
         const q = url.searchParams;

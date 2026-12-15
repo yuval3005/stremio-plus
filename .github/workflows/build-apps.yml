@@ -29,6 +29,12 @@ jobs:
             echo "No TMDB_KEY secret set - using the key in the code"
           fi
       - run: pnpm install --frozen-lockfile
+      - name: Dependency security audit (information only)
+        continue-on-error: true
+        run: |
+          echo "=== PNPM AUDIT ==="; pnpm audit --prod 2>&1 | tail -60 || true
+          echo "=== ENGINE AUDIT ==="; mkdir /tmp/engine && cd /tmp/engine && npm init -y >/dev/null && npm install --package-lock-only webtorrent@1.9.7 ffmpeg-static ffprobe-static >/dev/null 2>&1; npm audit --omit=dev 2>&1 | tail -60 || true
+          echo "=== AUDIT END ==="
       - run: pnpm build
       - name: Stamp the build number (used by the in-app update check)
         run: |

@@ -21,7 +21,7 @@ const rate = (value) => { const [a, b] = String(value || '').split('/').map(Numb
 
 const runProbe = (mediaURL) => new Promise((resolve, reject) => {
     if (probeCache.has(mediaURL)) { resolve(probeCache.get(mediaURL)); return; }
-    execFile(ffBin('ffprobe'), ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-analyzeduration', '15000000', '-probesize', '30000000', mediaURL],
+    execFile(ffBin('ffprobe'), ['-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto', '-print_format', 'json', '-show_format', '-show_streams', '-analyzeduration', '15000000', '-probesize', '30000000', mediaURL],
         { timeout: 120000, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
             if (error) { reject(error); return; }
             try {
@@ -63,7 +63,7 @@ const dropSession = (id) => {
 const startAt = (session, n) => {
     killSession(session);
     session.startSeg = n;
-    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin'];
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'http,https,tcp,tls,crypto'];
     if (n > 0) args.push('-ss', String(n * SEG));
     args.push('-i', session.mediaURL, '-map', '0:v:0', '-map', '0:a:0?',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-threads', '0',
