@@ -648,6 +648,31 @@ const Player = () => {
         !seeking && timeChanged(video.state.time, video.state.duration, video.state.manifest?.name);
     }, [video.state.time, video.state.duration, video.state.manifest, seeking]);
 
+    // Files from Library > Downloaded have no library entry, so remember the position ourselves and resume from it.
+    const resumeKey = React.useMemo(() => {
+        const url = player.selected?.stream?.url;
+        const match = typeof url === 'string' ? /\/(?:plus\/file|local)\/([0-9a-z]+)(?:$|\?)/.exec(url) : null;
+        return match ? `plusResume:${match[1]}` : null;
+    }, [player.selected]);
+    const resumeSlot = Math.floor((video.state.time ?? 0) / 5000);
+    React.useEffect(() => {
+        if (resumeKey === null || !video.state.loaded) return;
+        const time = video.state.time;
+        const duration = video.state.duration;
+        if (typeof time === 'number' && typeof duration === 'number' && time > 5000 && duration > 0) {
+            try { localStorage.setItem(resumeKey, String(duration - time < 30000 ? 0 : time)); } catch (e) { /* storage not available */ }
+        }
+    }, [resumeKey, resumeSlot, video.state.loaded]);
+    const resumedFor = React.useRef(null);
+    React.useEffect(() => {
+        if (resumeKey === null || !video.state.loaded || resumedFor.current === resumeKey) return;
+        resumedFor.current = resumeKey;
+        try {
+            const saved = parseFloat(localStorage.getItem(resumeKey));
+            if (saved > 0) video.setTime(saved);
+        } catch (e) { /* storage not available */ }
+    }, [resumeKey, video.state.loaded]);
+
     React.useEffect(() => {
         if (playingOnExternalDevice.current && video.state.paused === false) {
             onPauseRequested();
