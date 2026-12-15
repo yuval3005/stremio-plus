@@ -34,7 +34,7 @@ const check = (condition, message) => { console.log(condition ? 'ok  ' : 'FAIL',
 (async () => {
     await new Promise((resolve) => fileServer.listen(0, '127.0.0.1', resolve));
     const mediaURL = `http://127.0.0.1:${fileServer.address().port}/test.mkv`;
-    const server = await start({ port: 11498, cacheDir: path.join(work, 'cache') });
+    const server = await start({ port: 11498, cacheDir: path.join(work, 'cache'), downloadDir: path.join(work, 'dl') });
     const base = 'http://127.0.0.1:11498';
     const probe = JSON.parse((await get(`${base}/hlsv2/probe?mediaURL=${encodeURIComponent(mediaURL)}`)).body.toString());
     const audio = probe.streams.find((s) => s.track === 'audio');
@@ -57,6 +57,19 @@ const check = (condition, message) => { console.log(condition ? 'ok  ' : 'FAIL',
         console.log(`     segment ${n}: starts at ${start.toFixed(2)} s, lasts ${parseFloat(info.format.duration).toFixed(2)} s`);
         check(Math.abs(start - n * 6) < 1, `segment ${n} starts near ${n * 6} s`);
     }
+    // Download manager (Android uses it): save the file through the engine, then play it back with a range request.
+    const added = JSON.parse((await get(`${base}/plus/downloads/add?url=${encodeURIComponent(mediaURL)}&name=${encodeURIComponent('Test Movie.mkv')}`)).body.toString());
+    check(added.ok === true, 'download accepted');
+    let entry = null;
+    for (let i = 0; i < 40 && !(entry && entry.state === 'completed'); i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        entry = JSON.parse((await get(`${base}/plus/downloads`)).body.toString())[0];
+    }
+    check(entry && entry.state === 'completed' && entry.size > 1000, `download finished (${entry && entry.state}, ${entry && entry.size} bytes)`);
+    const piece = await new Promise((resolve, reject) => http.get(`${base}/plus/file/${entry.id}`, { headers: { Range: 'bytes=0-99' } }, (res) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => resolve({ status: res.statusCode, length: Buffer.concat(c).length })); }).on('error', reject));
+    check(piece.status === 206 && piece.length === 100, `saved file plays with range requests (${piece.status}, ${piece.length} bytes)`);
+    await get(`${base}/plus/downloads/remove?id=${entry.id}&deleteFile=1`);
+    check(JSON.parse((await get(`${base}/plus/downloads`)).body.toString()).length === 0, 'download removed from the list');
     server.close();
     fileServer.close();
     process.exit(process.exitCode || 0);

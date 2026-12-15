@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const WebTorrent = require('webtorrent');
 const transcode = require('./transcode');
+const makeDownloads = require('./downloads');
 
 const DEFAULT_TRACKERS = [
     'udp://tracker.opentrackr.org:1337/announce',
@@ -51,12 +52,13 @@ const MIME = {
 const VIDEO = /\.(mp4|m4v|mkv|webm|avi|mov|ts|wmv|flv)$/i;
 const MAX_TORRENTS = 3;
 
-const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdir(), 'stremio-plus-cache') } = {}) => new Promise((resolve, reject) => {
+const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdir(), 'stremio-plus-cache'), downloadDir = null } = {}) => new Promise((resolve, reject) => {
     const client = new WebTorrent({ maxConns: 200 });
     refreshTrackers(path.join(os.tmpdir(), 'stremio-plus-trackers.txt'));
     client.on('error', () => {});
     const baseUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`;
     const order = [];
+    let downloads = null;
 
     const cors = (res) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
@@ -94,7 +96,7 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
             while (order.length > MAX_TORRENTS) {
                 const old = client.torrents.find((torrent) => torrent.infoHash === order[0]);
                 order.shift();
-                if (old) old.destroy({ destroyStore: true });
+                if (old && !old.__download) old.destroy({ destroyStore: true });
             }
             resolveTorrent(torrent);
         };
@@ -178,6 +180,7 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
         if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
         const [first, second, third] = parts;
+        if (first === 'plus' && downloads) { downloads.handle(req, res, parts, url); return undefined; }
         if (first === 'hlsv2') { transcode.handle(req, res, parts, url, { cors, json, cacheDir }).catch(() => res.destroy()); return undefined; }
         if (first === 'settings') return json(res, settings());
         if (first === 'heartbeat') return json(res, { success: true });
@@ -188,7 +191,13 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         if (first === 'stats.json') return json(res, Object.fromEntries(client.torrents.map((torrent) => [torrent.infoHash, stats(torrent)])));
         if (/^[0-9a-f]{40}$/i.test(first || '')) {
             const infoHash = first.toLowerCase();
-            if (second === 'create') return json(res, { infoHash });
+            if (second === 'create') {
+                // Warm-up: start finding peers and fetching the file list right away, so playback starts faster.
+                getTorrent(infoHash, url.searchParams.getAll('tr').map((t) => t.replace(/^tracker:/, '')))
+                    .then((torrent) => { if (!torrent.__selected) { try { torrent.deselect(0, torrent.pieces.length - 1, 0); } catch (e) { /* ignore */ } } })
+                    .catch(() => {});
+                return json(res, { infoHash });
+            }
             if (second === 'stats.json' || third === 'stats.json') {
                 const torrent = client.torrents.find((item) => item.infoHash === infoHash);
                 return json(res, torrent ? stats(torrent) : {});
@@ -202,6 +211,7 @@ const start = ({ port = 11470, host = '127.0.0.1', cacheDir = path.join(os.tmpdi
         res.end('Not found');
         return undefined;
     });
+    if (downloadDir) downloads = makeDownloads({ client, dir: downloadDir, trackers: () => [...DEFAULT_TRACKERS, ...extraTrackers], cors, json });
     server.on('error', reject);
     server.listen(port, host, () => resolve({
         port,

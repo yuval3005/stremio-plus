@@ -13,6 +13,8 @@ import ensureVideoDownloadUrl from 'stremio/common/ensureVideoDownloadUrl';
 import { useCore } from 'stremio/core';
 import useRowMenu from 'stremio/common/useRowMenu';
 import useStreamPlay from './useStreamPlay';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { getBridge, isAndroidApp } = require('../../../common/plusDownloads');
 import styles from './Stream.less';
 
 type Props = {
@@ -76,6 +78,13 @@ const Stream = ({ className, stream, playerType, downloadsEnabled, streamingServ
         return null;
     }, [externalPlayer?.download, stream.infoHash, stream.fileIdx, stream.url, streamingServer.baseUrl, streamingServer.remoteUrl, streamingServer.selected?.transportUrl]);
 
+    // Faster start: the engine begins finding peers for the recommended stream while you are still looking at the list.
+    React.useEffect(() => {
+        if (!best || card || typeof stream.infoHash !== 'string' || stream.infoHash.length !== 40) return;
+        const base = (streamingServer.baseUrl || 'http://127.0.0.1:11470').replace(/\/+$/, '');
+        fetch(`${base}/${stream.infoHash}/create`).catch(() => {});
+    }, [best, card, stream.infoHash, streamingServer.baseUrl]);
+
     const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         if (!(event.nativeEvent as Event & { togglePopupPrevented?: boolean }).togglePopupPrevented) {
             play();
@@ -122,7 +131,17 @@ const Stream = ({ className, stream, playerType, downloadsEnabled, streamingServ
     const onDownloadClick = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
         event.stopPropagation();
         (event.nativeEvent as Event & { togglePopupPrevented?: boolean }).togglePopupPrevented = true;
-    }, []);
+        // Android app: a WebView can't save files by itself, so the built-in engine downloads it into the app.
+        if (isAndroidApp()) {
+            event.preventDefault();
+            const bridge = getBridge();
+            const hints = (stream as unknown as { behaviorHints?: { filename?: string } }).behaviorHints;
+            const name = hints?.filename || (typeof stream.name === 'string' ? stream.name.replace(/\s+/g, ' ') : '') || 'Download';
+            bridge?.add({ infoHash: stream.infoHash, fileIdx: stream.fileIdx, url: stream.infoHash ? null : stream.url, name })
+                .then((ok: boolean) => toast.show({ type: ok ? 'success' : 'error', title: ok ? 'Download started. Find it in Library > Downloaded.' : 'Could not start the download.', timeout: 5000 }))
+                .catch(() => toast.show({ type: 'error', title: 'Could not start the download.', timeout: 4000 }));
+        }
+    }, [stream, toast]);
 
     const renderLabel = useCallback(({ className: labelClassName, children, ref, ...props }: LabelProps) => (
         <Button

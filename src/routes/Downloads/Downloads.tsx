@@ -6,6 +6,8 @@ import Icon from '@stremio/stremio-icons/react';
 import { MainNavBars } from 'stremio/components';
 import { useCore } from 'stremio/core';
 import styles from './Downloads.less';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { getBridge } = require('../../common/plusDownloads');
 
 type Entry = { id: string, name: string, path: string, size: number, received: number, state: string, startedAt: number };
 type Desktop = {
@@ -16,6 +18,8 @@ type Desktop = {
     getFolder: () => Promise<string | null>,
     chooseFolder: () => Promise<string | null>,
     localUrl: (id: string) => string,
+    canShow?: boolean,
+    canChooseFolder?: boolean,
 };
 
 const SORTS = [
@@ -31,7 +35,7 @@ const cleanName = (name: string) => name.replace(/\.[a-z0-9]{2,4}$/i, '').replac
 const Downloads = () => {
     const core = useCore();
     const navigate = useNavigate();
-    const desktop = (window as unknown as { stremioPlusDesktop?: Desktop }).stremioPlusDesktop;
+    const desktop: Desktop | null = useMemo(() => getBridge(), []);
     const [items, setItems] = useState<Entry[]>([]);
     const [folder, setFolder] = useState<string | null>(null);
     const [sort, setSort] = useState('newest');
@@ -90,7 +94,7 @@ const Downloads = () => {
                             </div>
                             <div className={styles['folder']}>
                                 Saved to: <b>{folder ?? 'not chosen yet (you will be asked on your first download)'}</b>
-                                <button type={'button'} className={styles['link']} onClick={changeFolder}>Change folder</button>
+                                {desktop.canChooseFolder === false ? null : <button type={'button'} className={styles['link']} onClick={changeFolder}>Change folder</button>}
                             </div>
                             <div className={styles['list']}>
                                 {visible.map((item) => {
@@ -107,7 +111,7 @@ const Downloads = () => {
                                                 {!done && item.state === 'progressing' ? <div className={styles['bar']}><div className={styles['bar-fill']} style={{ width: `${percent}%` }} /></div> : null}
                                             </div>
                                             {done ? <button type={'button'} className={classnames(styles['round'], styles['primary'])} title={'Play'} onClick={() => play(item)}><Icon className={styles['icon']} name={'play'} /></button> : null}
-                                            <button type={'button'} className={styles['round']} title={'Show in folder'} onClick={() => desktop.show(item.id)}><Icon className={styles['icon']} name={'open-in-browser'} /></button>
+                                            {desktop.canShow === false ? null : <button type={'button'} className={styles['round']} title={'Show in folder'} onClick={() => desktop.show(item.id)}><Icon className={styles['icon']} name={'open-in-browser'} /></button>}
                                             <button type={'button'} className={styles['round']} title={'Remove (keeps the file)'} onClick={() => desktop.remove(item.id, false)}><Icon className={styles['icon']} name={'close'} /></button>
                                         </div>
                                     );
@@ -116,7 +120,7 @@ const Downloads = () => {
                             </div>
                         </>
                         :
-                        <div className={styles['empty']}>Downloads are saved by the Windows app. Open Stremio Plus on your PC to see them here.</div>
+                        <div className={styles['empty']}>Downloads are saved by the Windows, Linux and Android apps. Open one of them to see your downloads here.</div>
                 }
             </div>
         </MainNavBars>
